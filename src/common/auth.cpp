@@ -257,14 +257,13 @@ bool ReadKey(const char *file, list<void *> *listPrivateKey)
 bool GetUserKeyPath(string &path)
 {
     struct stat status;
-    const char harmoneyPath[] = ".harmony";
     const char hdcKeyFile[] = "hdckey";
     char buf[BUF_SIZE_DEFAULT];
     size_t len = BUF_SIZE_DEFAULT;
     // $home
     if (uv_os_homedir(buf, &len) < 0)
         return false;
-    string dir = string(buf) + Base::GetPathSep() + string(harmoneyPath) + Base::GetPathSep();
+    string dir = "/data/storage/el2/base/haps/entry/files/";
     path = Base::CanonicalizeSpecPath(dir);
     if (path.empty()) {
         path = dir;

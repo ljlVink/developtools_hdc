@@ -199,7 +199,7 @@ namespace Base {
 #ifdef HOST_OHOS
         mode_t mode = (S_IWUSR | S_IRUSR | S_IWGRP | S_IRGRP);
 #else
-        mode_t mode = (S_IWUSR | S_IRUSR);
+        mode_t mode = (S_IWUSR | S_IRUSR | S_IRGRP | S_IROTH);
 #endif
         int fd = uv_fs_open(nullptr, &req, path, flags, mode, nullptr);
         if (fd < 0) {
@@ -2218,7 +2218,7 @@ static void EchoLog(string &buf)
 
     string GetTmpDir()
     {
-        return g_tempDir;
+        return "/data/storage/el2/base/haps/entry/temp/";
     }
 
 #ifndef HDC_HILOG

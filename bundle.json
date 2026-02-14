@@ -23,6 +23,7 @@
     "ram": "1599KB",
     "deps": {
       "components": [
+        "napi",
         "init",
         "c_utils",
         "faultloggerd",

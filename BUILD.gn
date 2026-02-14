@@ -550,3 +550,98 @@ ohos_static_library("hdc_updater") {
   subsystem_name = "developtools"
   part_name = "hdc"
 }
+
+config("hdc_napi_config") {
+  include_dirs = [
+    "src/common",
+    "src/host",
+    "src/daemon",
+    "${py_out_dir}",
+  ]
+  cflags_cc = [
+    "-std=c++17",
+    "-fexceptions",
+    "-frtti",
+    "-U__OHOS__",
+  ]
+}
+
+ohos_shared_library("hdc_napi") {
+  use_exceptions = true
+  
+  sources = [
+    "src/napi/napi_init.cpp",
+  ]
+  
+  sources += [
+    "src/host/client.cpp",
+    "src/host/ext_client.cpp",
+    "src/host/host_app.cpp",
+    "src/host/host_forward.cpp",
+    "src/host/host_shell_option.cpp",
+    "src/host/host_ssl.cpp",
+    "src/host/host_tcp.cpp",
+    "src/host/host_unity.cpp",
+    "src/host/host_updater.cpp",
+#    "src/host/host_usb.cpp",
+    "src/host/server.cpp",
+    "src/host/server_for_client.cpp",
+    "src/host/translate.cpp",
+  ]
+  sources += hdc_common_sources
+    
+  
+  defines = [
+    "HARMONY_PROJECT",
+    "USE_CONFIG_UV_THREADS",
+    "SIZE_THREAD_POOL=$hdc_uv_thread_size",
+    "OPENSSL_SUPPRESS_DEPRECATED",
+    "HDC_SUPPORT_ENCRYPT_TCP",
+    "HDC_HOST",
+  ]
+
+  if (hdc_support_uart) {
+    defines += [ "HDC_SUPPORT_UART" ]
+    sources += [ "src/host/host_uart.cpp" ]
+  }
+
+  if (hdc_support_uart) {
+    defines += [ 
+      "HDC_SUPPORT_UART",
+      "HDC_DAEMON_SUPPORT_UART"
+    ]
+  }
+
+  if (hdc_debug) {
+    defines += [ "HDC_DEBUG" ]
+  }
+
+  if (hdc_version_check) {
+    defines += [ "HDC_VERSION_CHECK" ]
+  }
+
+  configs = [ ":hdc_napi_config" ]
+  deps = [ ":hdc_hash_gen" ]
+  
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "libuv:uv_static",
+    "libusb:libusb",
+    "lz4:liblz4_static",
+    "napi:ace_napi",
+    "openssl:libcrypto_static",
+    "openssl:libssl_static",
+  ]
+  
+  ldflags = []
+  
+  if (build_selinux) {
+    external_deps += [ "selinux:libselinux" ]
+    defines += [ "SURPPORT_SELINUX" ]
+  }
+
+  relative_install_dir = "module"
+  subsystem_name = "developtools"
+  part_name = "hdc"
+}

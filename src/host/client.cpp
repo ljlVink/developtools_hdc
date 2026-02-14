@@ -918,7 +918,9 @@ int HdcClient::ReadChannel(HChannel hChannel, uint8_t *buf, const int bytesIO)
         return 0;
     }
     s = ListTargetsAll(s);
-    if (g_show) {
+    if (outputCapture) {
+        outputCapture->append(s);
+    } else if (g_show) {
 #ifdef _WIN32
         fprintf(stdout, "%s", s.c_str());
         fflush(stdout);

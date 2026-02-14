@@ -31,6 +31,7 @@ public:
     int ExecuteCommand(const string &commandIn);
     int CtrlServiceWork(const char *commandIn);
     bool ChannelCtrlServer(const string &cmd, string &connectKey);
+    std::string *outputCapture = nullptr; // When non-null, ReadChannel appends output here instead of stdout
 
 protected:
 private:

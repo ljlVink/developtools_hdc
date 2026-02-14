@@ -25,7 +25,7 @@ constexpr size_t SIZE_THREAD_POOL = 16;
 constexpr size_t SIZE_THREAD_POOL_MIN = 16;
 constexpr size_t SIZE_THREAD_POOL_MAX = 256;
 constexpr uint8_t GLOBAL_TIMEOUT = 30;
-constexpr uint16_t DEFAULT_PORT = 8710;
+constexpr uint16_t DEFAULT_PORT = 18710;
 #ifdef FEATURE_HOST_LOG_COMPRESS
 constexpr uint16_t MAX_LOG_FILE_COUNT = 300;
 #else

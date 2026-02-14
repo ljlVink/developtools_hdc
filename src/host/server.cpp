@@ -22,8 +22,7 @@ HdcServer::HdcServer(bool serverOrDaemonIn)
     : HdcSessionBase(serverOrDaemonIn)
 {
     clsTCPClt = nullptr;
-    clsUSBClt = nullptr;
-#ifdef HDC_SUPPORT_UART
+    #ifdef HDC_SUPPORT_UART
     clsUARTClt = nullptr;
 #endif
     clsServerForClient = nullptr;
@@ -47,10 +46,6 @@ void HdcServer::ClearInstanceResource()
         delete clsTCPClt;
         clsTCPClt = nullptr;
     }
-    if (clsUSBClt) {
-        delete clsUSBClt;
-        clsUSBClt = nullptr;
-    }
 #ifdef HDC_SUPPORT_UART
     if (clsUARTClt) {
         delete clsUARTClt;
@@ -67,9 +62,6 @@ void HdcServer::TryStopInstance()
     ClearSessions();
     if (clsTCPClt) {
         clsTCPClt->Stop();
-    }
-    if (clsUSBClt) {
-        clsUSBClt->Stop();
     }
 #ifdef HDC_SUPPORT_UART
     if (clsUARTClt) {
@@ -104,14 +96,8 @@ bool HdcServer::Initial(const char *listenString)
             WRITE_LOG(LOG_FATAL, "clsServerForClient Initial failed");
             break;
         }
-        clsUSBClt->InitLogging(ctxUSB);
         clsTCPClt = new HdcHostTCP(true, this);
-        clsUSBClt = new HdcHostUSB(true, this, ctxUSB);
-        if (clsUSBClt->Initial() != RET_SUCCESS) {
-            WRITE_LOG(LOG_FATAL, "clsUSBClt Initial failed");
-            break;
-        }
-        if (!clsServerForClient || !clsTCPClt || !clsUSBClt) {
+        if (!clsServerForClient || !clsTCPClt) {
             WRITE_LOG(LOG_FATAL, "Class init failed");
             break;
         }
@@ -429,19 +415,6 @@ void HdcServer::NotifyInstanceSessionFree(HSession hSession, bool freeOrClear)
         AdminDaemonMap(OP_UPDATE, hSession->connectKey, hdiNew);
         CleanForwardMap(hSession->sessionId);
     } else {  // step2
-        string usbMountPoint = hdiOld->usbMountPoint;
-        // The waiting time must be longer than DEVICE_CHECK_INTERVAL. Wait the method WatchUsbNodeChange
-        // to finish execution. Otherwise, the main thread and the session worker thread will conflict
-        constexpr int waitDaemonReconnect = DEVICE_CHECK_INTERVAL + DEVICE_CHECK_INTERVAL;
-        auto funcDelayUsbNotify = [this, usbMountPoint](const uint8_t flag, string &msg, const void *) -> void {
-            string s = usbMountPoint;
-            clsUSBClt->RemoveIgnoreDevice(s);
-        };
-        if (usbMountPoint.size() > 0) {
-            // wait time for daemon reconnect
-            // If removed from maplist, the USB module will be reconnected, so it needs to wait for a while
-            Base::DelayDoSimple(&loopMain, waitDaemonReconnect, funcDelayUsbNotify);
-        }
     }
 }
 
@@ -904,32 +877,6 @@ void HdcServer::CleanForwardMap(uint32_t sessionId)
     uv_rwlock_rdunlock(&forwardAdmin);
 }
 
-void HdcServer::UsbPreConnect(uv_timer_t *handle)
-{
-    HSession hSession = (HSession)handle->data;
-    bool stopLoop = false;
-    HdcServer *hdcServer = (HdcServer *)hSession->classInstance;
-    CALLSTAT_GUARD(hdcServer->loopMainStatus, handle->loop, "HdcServer::UsbPreConnect");
-    while (true) {
-        WRITE_LOG(LOG_DEBUG, "HdcServer::UsbPreConnect");
-        HDaemonInfo pDi = nullptr;
-        if (hSession->connectKey == "any") {
-            hdcServer->AdminDaemonMap(OP_GET_ANY, hSession->connectKey, pDi);
-        } else {
-            hdcServer->AdminDaemonMap(OP_QUERY, hSession->connectKey, pDi);
-        }
-        if (!pDi || !pDi->usbMountPoint.size()) {
-            break;
-        }
-        HdcHostUSB *hdcHostUSB = (HdcHostUSB *)hSession->classModule;
-        hdcHostUSB->ConnectDetectDaemon(hSession, pDi);
-        stopLoop = true;
-        break;
-    }
-    if (stopLoop && !uv_is_closing((const uv_handle_t *)handle)) {
-        uv_close((uv_handle_t *)handle, Base::CloseTimerCallback);
-    }
-}
 #ifdef HDC_SUPPORT_UART
 void HdcServer::UartPreConnect(uv_timer_t *handle)
 {
@@ -1027,22 +974,6 @@ int HdcServer::CreateConnect(const string &connectKey, bool isCheck)
         clsUARTClt->SetCheckFlag(isCheck);
         hSession = clsUARTClt->ConnectDaemon(connectKey);
 #endif
-    } else {
-        hSession = MallocSession(true, CONN_USB, clsUSBClt);
-        if (!hSession) {
-            WRITE_LOG(LOG_FATAL, "CreateConnect malloc usb session failed %s", Hdc::MaskString(connectKey).c_str());
-            return ERR_BUF_ALLOC;
-        }
-        hSession->connectKey = connectKey;
-        uv_timer_t *waitTimeDoCmd = new(std::nothrow) uv_timer_t;
-        if (waitTimeDoCmd == nullptr) {
-            WRITE_LOG(LOG_FATAL, "CreateConnect new waitTimeDoCmd failed");
-            FreeSession(hSession->sessionId);
-            return ERR_GENERIC;
-        }
-        uv_timer_init(&loopMain, waitTimeDoCmd);
-        waitTimeDoCmd->data = hSession;
-        uv_timer_start(waitTimeDoCmd, UsbPreConnect, UV_TIMEOUT, UV_REPEAT);
     }
     if (!hSession) {
         WRITE_LOG(LOG_FATAL, "CreateConnect hSession nullptr");
@@ -1371,13 +1302,6 @@ void HdcServer::SessionSoftReset()
         string devname = di->devName;
         if (devname.empty()) {
             continue;
-        }
-        if (di->connType == CONN_USB) {
-            HSession hSession = di->hSession;
-            if (hSession == nullptr) {
-                continue;
-            }
-            clsUSBClt->SendSoftResetToDaemon(hSession, 0);
         }
     }
     uv_rwlock_rdunlock(&daemonAdmin);
