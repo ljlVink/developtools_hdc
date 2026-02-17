@@ -24,7 +24,11 @@ Note: This is a **blocking** API. Process the results in a new thread.
 in `Index.d.ts`:
 ```ts
 export function executeCommand(command: string): string; //blocking, should use a thread.
-export function startDaemon(): number;
+export function startDaemon(): boolean;
+export function startShell(): boolean;
+export function stopShell(): boolean;
+export function onData(callback: (data: string) => void): void;
+export function sendInput(data: string): void;
 ```
 
 ArkTs examples:

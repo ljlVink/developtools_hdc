@@ -918,7 +918,9 @@ int HdcClient::ReadChannel(HChannel hChannel, uint8_t *buf, const int bytesIO)
         return 0;
     }
     s = ListTargetsAll(s);
-    if (outputCapture) {
+    if (dataCallback) {
+        (*dataCallback)(s);
+    } else if (outputCapture) {
         outputCapture->append(s);
     } else if (g_show) {
 #ifdef _WIN32
@@ -1028,4 +1030,12 @@ HTaskInfo HdcClient::GetRemoteTaskInfo(HChannel hChannel)
     hTaskInfo->isCleared = false;
     return hTaskInfo;
 };
+void HdcClient::SendInput(const std::string &data)
+{
+    if (channel && channel->handshakeOK) {
+        Send(channel->channelId,
+             const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(data.c_str())),
+             data.size());
+    }
+}
 }  // namespace Hdc
